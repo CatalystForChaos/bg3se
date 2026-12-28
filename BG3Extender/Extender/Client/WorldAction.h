@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cmath>
 #include <type_traits>
 
 namespace bg3se::navigation::action {
@@ -91,5 +92,21 @@ template<class Inner, class Handle, class Vec> void AimHover(Inner& inner, Handl
     }
     hit.Flags = HitFlags(kind);
     inner.Inner[0] = inner.Inner[1] = hit;
+}
+
+// The hit of a target aimed at, over a hover already placed on its floor. The game keeps
+// two points for it: the hit's own, which a spell takes as the place it flies to (the
+// spell's target builder 0x141f714c0 and the choice of a hit 0x141c422e0 read
+// CharacterPosition, DeadCharacterPosition or ItemPosition), and the floor in Position,
+// read only when nothing is named. The pad's target cycle (0x141c49310) fills the first
+// from the target's body. With the floor in both, a shot flew at the feet, and at a target
+// as low as the shooter or lower it could end on the ground with neither hit nor miss
+// (2026-12-27: six in one fight, each with a fair hit chance and no block said).
+// ask(aim) writes the game's point and says whether it has one; without, the floor stays.
+template<class Inner, class Handle, class Vec, class Ask> bool AimHoverAtBody(Inner& inner, Handle target, Vec floor, HitKind kind, Ask&& ask) {
+    Vec aim = floor;
+    bool found = ask(aim) && std::isfinite(aim.x) && std::isfinite(aim.y) && std::isfinite(aim.z);
+    AimHover(inner, target, found ? aim : floor, kind);
+    return found;
 }
 }

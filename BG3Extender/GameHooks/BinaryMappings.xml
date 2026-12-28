@@ -1154,6 +1154,36 @@
       <Target Type="Indirect" Offset="@destroy" Symbol="ecl__SpellTargetValidation__Destroy" />
     </Mapping>
 
+    <!-- The point the pad's target cycle (FUN_141c49310 on bg3_dx11) aims at on a target
+         (FUN_141c40640): for a character or an item its physics body, else the middle of its
+         visual bounds, else its own position. Arguments: the vec3 to fill, the entity and its world. -->
+    <Mapping Name="ecl::PickingHelper::GetAimPoint" AllowFail="true">
+      48 89 5c 24 18 // mov qword ptr [rsp + 0x18], rbx
+      48 89 74 24 20 // mov qword ptr [rsp + 0x20], rsi
+      55 // push rbp
+      57 // push rdi
+      41 54 // push r12
+      41 56 // push r14
+      41 57 // push r15
+      48 8d 6c 24 a0 // lea rbp, [rsp - 0x60]
+      48 81 ec 60 01 00 00 // sub rsp, 0x160
+      0f 29 b4 24 50 01 00 00 // movaps xmmword ptr [rsp + 0x150], xmm6
+      48 8b 05 ?? ?? ?? ?? // mov rax, qword ptr [rip]; security cookie
+      48 33 c4 // xor rax, rsp
+      48 89 45 40 // mov qword ptr [rbp + 0x40], rax
+      48 8b f9 // mov rdi, rcx
+      48 8b da // mov rbx, rdx
+      48 8b ca // mov rcx, rdx
+      e8 ?? ?? ?? ?? // call
+      44 0f b6 f8 // movzx r15d, al
+      84 c0 // test al, al
+      74 1c // je short
+      48 8b 03 // mov rax, qword ptr [rbx]
+      4c 8d 44 24 20 // lea r8, [rsp + 0x20]
+      48 8b 4b 08 // mov rcx, qword ptr [rbx + 8]
+      <Target Type="Absolute" Offset="0" Symbol="ecl__PickingHelper__GetAimPoint" />
+    </Mapping>
+
     <!-- The projectile preview step (FUN_141ee0b00 on bg3_dx11): the caster's level (FUN_141f6df70), the caster's physics scene object (FUN_140e2cc10, a plain lookup that takes no lock), the BaseTarget the step builds and the aimed position it asks of it (FUN_140f1b8e0). -->
     <Mapping Name="ecl::SpellPreview::ProjectileLevelAndAim" AllowFail="true">
       4d 8b 47 18 // mov r8, qword ptr [r15 + 0x18]
