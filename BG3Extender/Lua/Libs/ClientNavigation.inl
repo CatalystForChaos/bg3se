@@ -267,6 +267,20 @@ static bool IsUsableHandle(uint64_t handle) {
     constexpr unsigned TypeShift=54; constexpr uint64_t MaxType=0x40;
     return (handle>>TypeShift)<=MaxType && handle!=EntityHandle{}.Handle;
 }
+// Where the game aims at an entity: the point of the pad's target cycle, on its body, which
+// WriteHover puts in the hover, and which the preview's flight then ends at. False when the game
+// does not give it.
+static bool AimPointOf(ecs::EntityWorld* world,uint64_t handle,glm::vec3& out) {
+    auto getAim=GetStaticSymbols().ecl__PickingHelper__GetAimPoint;
+    if(!getAim || !world || !IsUsableHandle(handle) || !world->IsValid(EntityHandle{handle})) return false;
+    // The entity with its world, as the cycle passes it.
+    struct WorldEntity { uint64_t Entity; void* World; } entity{handle,world};
+    using AimPointProc=glm::vec3* (glm::vec3* out,WorldEntity const* entity);
+    glm::vec3 point{};
+    ((AimPointProc*)getAim)(&point,&entity);
+    if(!IsFinite(point) || IsNoPosition(point)) return false;
+    out=point; return true;
+}
 // The caster's live cast (IsCastingComponent) and its state, when that cast is of spellId; else
 // nullptr, as a cast of another spell is not this one's.
 static bg3se::ecl::spell_cast::StateComponent* CastOfSpell(lua_State* L,EntityHandle caster,FixedString const& spellId,EntityHandle* cast) {
@@ -602,6 +616,10 @@ UserReturn ProjectilePathFrom(lua_State* L,EntityHandle caster,FixedString spell
     using AimProc=glm::vec3* (glm::vec3* out,void* world,GameTarget const* target,uint8_t spellType,glm::vec3 const* fallback);
     glm::vec3 aim;
     ((AimProc*)sym.eoc__spell_cast__BaseTarget__GetTargetPosition)(&aim,world,&aimTarget,spellType,nullptr);
+    // The preview flies to the point its hover holds. That is the aim point of the target cycle
+    // (WriteHover), up to 0.6 m from what the lookup above gives: past an edge or under a beam
+    // one flight was free and the other blocked (2026-12-27).
+    AimPointOf(world,aimTarget.Target,aim);
     if(IsNoPosition(aim)) return fail("target has no position");
     // The target the step checks the flight against: the target itself, as no proxy is set here.
     uint64_t targetHandle=aimTarget.Target;
@@ -1030,12 +1048,22 @@ std::tuple<bool,STDString> ActAt(lua_State* L,EntityHandle actor,glm::vec3 point
 // from the physical pointer, so the game's own click or menu button that follows
 // names this target. The controller selection is left as it is. No RequireUpdate: that
 // post-update runs outside the client update callback, so the check would always refuse.
+// point is the target's floor. The hit itself is put where the pad's target cycle puts it, on
+// the target's body (WorldAction.h: AimHoverAtBody); the answer says when the game's point is
+// not to be had and the floor is aimed at.
 std::tuple<bool,STDString> WriteHover(lua_State* L,glm::vec3 point,std::optional<EntityHandle> target) {
     auto picking=ui::GetPickingHelper(L,1);
     if(!picking) return {false,STDString("no picking helper for player 1")};
     if(!picking->Activated) return {false,STDString("picking helper inactive")};
     if(auto reason=BuildHover(L,picking,point,target)) return {false,STDString(reason)};
-    return {true,STDString("hover written")};
+    if(!target) return {true,STDString("hover written")};
+    auto helpers=&State::FromLua(L)->GetEntitySystemHelpers();
+    auto kind=bg3se::navigation::action::ClassifyHit(helpers->GetComponent<ecl::Character>(*target)!=nullptr,
+        helpers->GetRawComponent(*target,ExtComponentType::Death)!=nullptr);
+    auto found=bg3se::navigation::action::AimHoverAtBody(picking->Inner,*target,point,kind,[&](glm::vec3& aim) {
+        return AimPointOf(helpers->GetEntityWorld(),target->Handle,aim);
+    });
+    return {true,STDString(found?"hover written":"hover written, aimed at the floor: no aim point from the game")};
 }
 void RegisterNavigationLib() {
     DECLARE_MODULE(Navigation,Client)

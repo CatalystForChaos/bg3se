@@ -180,6 +180,7 @@ namespace bg3se
         SYM_OFF(eoc__GuidResources__GetLevelMapValues);
         SYM_OFF(eoc__GuidResources__GetItemWallTemplates);
         SYM_OFF(eoc__GuidResources__GetFactionContainer);
+        SYM_OFF(ecl__PickingHelper__GetAimPoint);
         SYM_OFF(ecl__GetEntityLevel);
         SYM_OFF(eoc__GetPhysicsScene);
         SYM_OFF(eoc__spell_cast__BaseTarget__GetTargetPosition);

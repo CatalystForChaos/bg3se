@@ -93,6 +93,9 @@ struct StaticSymbols : Noncopyable<StaticSymbols>
     void* eoc__GuidResources__GetItemWallTemplates{ nullptr };
     void* eoc__GuidResources__GetFactionContainer{ nullptr };
 
+    // Where the pad's target cycle aims at an entity (ecl::PickingHelper::GetAimPoint in BinaryMappings.xml).
+    void* ecl__PickingHelper__GetAimPoint{ nullptr };
+
     // The projectile preview's flight check (ecl::SpellPreview::Projectile* in BinaryMappings.xml).
     void* ecl__GetEntityLevel{ nullptr };
     void* eoc__GetPhysicsScene{ nullptr };
