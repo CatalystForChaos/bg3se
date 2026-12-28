@@ -268,7 +268,7 @@ static bool IsUsableHandle(uint64_t handle) {
     return (handle>>TypeShift)<=MaxType && handle!=EntityHandle{}.Handle;
 }
 // Where the game aims at an entity: the point of the pad's target cycle, on its body, which
-// WriteHover puts in the hover. False when the game
+// WriteHover puts in the hover, and which the preview's flight then ends at. False when the game
 // does not give it.
 static bool AimPointOf(ecs::EntityWorld* world,uint64_t handle,glm::vec3& out) {
     auto getAim=GetStaticSymbols().ecl__PickingHelper__GetAimPoint;
@@ -616,6 +616,10 @@ UserReturn ProjectilePathFrom(lua_State* L,EntityHandle caster,FixedString spell
     using AimProc=glm::vec3* (glm::vec3* out,void* world,GameTarget const* target,uint8_t spellType,glm::vec3 const* fallback);
     glm::vec3 aim;
     ((AimProc*)sym.eoc__spell_cast__BaseTarget__GetTargetPosition)(&aim,world,&aimTarget,spellType,nullptr);
+    // The preview flies to the point its hover holds. That is the aim point of the target cycle
+    // (WriteHover), up to 0.6 m from what the lookup above gives: past an edge or under a beam
+    // one flight was free and the other blocked (2026-12-27).
+    AimPointOf(world,aimTarget.Target,aim);
     if(IsNoPosition(aim)) return fail("target has no position");
     // The target the step checks the flight against: the target itself, as no proxy is set here.
     uint64_t targetHandle=aimTarget.Target;
