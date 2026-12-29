@@ -88,11 +88,16 @@ UserReturn SampleTile(lua_State* L,glm::vec3 position) {
 // nothing of Windows: VirtualQuery looks through every page of the region the address lies in,
 // and in the game's heap, of several gigabytes, the seven questions of one shroud read held the
 // client update for 64 ms on average (51 reads on 2026-12-26, WLD_Main_A).
+#if defined(__APPLE__)
+// The kernel makes the copy there and answers with an error where nothing can be read.
+static bool TryCopy(void const* from,void* to,size_t size) { return TryCopyMemory(from,to,size); }
+#else
 static bool TryCopy(void const* from,void* to,size_t size) {
     if(!from) return false;
     __try { memcpy(to,from,size); return true; }
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+#endif
 template<class T> static bool TryAt(void const* base,size_t offset,T& out) {
     return base && TryCopy((uint8_t const*)base+offset,&out,sizeof(T));
 }
@@ -101,15 +106,28 @@ template<class T> static T ReadAt(void const* base,size_t offset) {
 }
 using ShroudMap=HashMap<int32_t,uint8_t*>;
 // The grid under a key, nullptr without one; false when the map cannot be read.
+#if defined(__APPLE__)
+static bool FindShroudGrid(ShroudMap* map,int32_t key,uint8_t*& grid) {
+    if(IsBadReadPtr(map,sizeof(*map))) return false;
+    auto entry=map->try_get(key); grid=entry?*entry:nullptr; return true;
+}
+#else
 static bool FindShroudGrid(ShroudMap* map,int32_t key,uint8_t*& grid) {
     __try { auto entry=map->try_get(key); grid=entry?*entry:nullptr; return true; }
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+#endif
 // The first byte of every cell, stride bytes apart.
 static bool TryCopyCells(uint8_t const* cells,char* to,size_t count,size_t stride) {
     if(stride==1) return TryCopy(cells,to,count);
+#if defined(__APPLE__)
+    if(IsBadReadPtr(cells,count*stride)) return false;
+    for(size_t i=0;i<count;i++) to[i]=(char)cells[i*stride];
+    return true;
+#else
     __try { for(size_t i=0;i<count;i++) to[i]=(char)cells[i*stride]; return true; }
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+#endif
 }
 // The client's explored-area grid (fog of war, "shroud"), as the minimap shows it.
 // Reversed on bg3_dx11 v4.76.31.656 from the NETMSG_SHROUD_UPDATE handler:
@@ -256,14 +274,27 @@ static char const* ParseTarget(lua_State* L,int index,GameTarget& out) {
 static std::array<void*,5> WorldView(ecs::EntityWorld* world) {
     return {world,world,world->Storage,&world->Queries,&world->GroupAllocator};
 }
+#if defined(__APPLE__)
+static_assert(offsetof(ecs::EntityWorld,Queries)==0x258 && offsetof(ecs::EntityWorld,Storage)==0x2d0
+    && offsetof(ecs::EntityWorld,Cache)==0x3f0,"EntityWorld members as measured in the running Mac game");
+#else
 static_assert(offsetof(ecs::EntityWorld,Queries)==0x198 && offsetof(ecs::EntityWorld,Storage)==0x210
     && offsetof(ecs::EntityWorld,GroupAllocator)==0x308,"EntityWorld members where the world view takes them");
+#endif
 // The part of the EoC client that the roll evaluation and the target validator take as their
 // client data (+0x1D0).
 // The offsets below are read from the callers in each program (Mac: ecl::CharacterTask_Spell::GetTaskInfo).
+#if defined(__APPLE__)
+constexpr std::size_t ClientDataOffset=0x1C8, HitSpellIdOffset=0x148, LevelMapProviderOffset=0xA0;
+// The projectile template's IgnoreRoof and ProjectilePath, and the path sampler's functions in its table.
+constexpr std::size_t IgnoreRoofOffset=0x156, ProjectilePathOffset=0x15A;
+static_assert(offsetof(ProjectileTemplate,IgnoreRoof)==IgnoreRoofOffset && offsetof(ProjectileTemplate,ProjectilePath)==ProjectilePathOffset);
+constexpr int SamplerDestroy=0, SamplerInit=2, SamplerSample=4;
+#else
 constexpr std::size_t ClientDataOffset=0x1D0, HitSpellIdOffset=0x150, LevelMapProviderOffset=0xA8;
 constexpr std::size_t IgnoreRoofOffset=0x16E, ProjectilePathOffset=0x172;
 constexpr int SamplerDestroy=0, SamplerInit=1, SamplerSample=3;
+#endif
 static void* ClientData(void* client) { return (uint8_t*)client+ClientDataOffset; }
 // An entity handle the game would look at: its type part (the top ten bits) in range, and not
 // the null handle.
@@ -899,8 +930,14 @@ UserReturn SightAt(lua_State* L,EntityHandle observer,glm::vec3 position,std::op
 // "client item component unknown", "client item is not a proxy (<inline size>)", "not an item",
 // "client item names another entity", "item has no template".
 // The template fields the game's checks read, at the offsets they read them (+0x56E, +0x570).
+#if defined(__APPLE__)
+// ecl::Item::PublicDomainInteractionsLegal and AllInteractionsLegal; both read the item at +0x10 and +0x40 there too.
+static_assert(offsetof(bg3se::ItemTemplate,IsPublicDomain)==0x546,"ItemTemplate.IsPublicDomain moved");
+static_assert(offsetof(bg3se::ItemTemplate,IgnoreGenerics)==0x548,"ItemTemplate.IgnoreGenerics moved");
+#else
 static_assert(offsetof(bg3se::ItemTemplate,IsPublicDomain)==0x56E,"ItemTemplate.IsPublicDomain moved");
 static_assert(offsetof(bg3se::ItemTemplate,IgnoreGenerics)==0x570,"ItemTemplate.IgnoreGenerics moved");
+#endif
 UserReturn IllegalInteraction(lua_State* L,EntityHandle item) {
     graph::RequireUpdate(L);
     auto fail=[L](STDString const& reason) { lua::push(L,nullptr); lua::push(L,reason); return 2; };

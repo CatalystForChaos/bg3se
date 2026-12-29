@@ -2,7 +2,12 @@
 
 #include <functional>
 #include <unordered_set>
+#if defined(__APPLE__)
+#include <dlfcn.h>
+#include <macos/Hook.h>
+#else
 #include <detours.h>
+#endif
 
 namespace bg3se {
 
@@ -38,7 +43,11 @@ namespace bg3se {
         void Wrap(HMODULE Module, char const * ProcName, FuncType NewFunction)
         {
             // FIXME - move to BinaryMappings
+#if defined(__APPLE__)
+            void* ExportProc = dlsym(Module, ProcName);
+#else
             FARPROC ExportProc = GetProcAddress(Module, ProcName);
+#endif
             if (ExportProc == NULL) {
                 ERR("Could not locate export '%s'", ProcName);
                 return;
@@ -57,9 +66,14 @@ namespace bg3se {
             OriginalFunc = Function;
             TrampolineFunc = Function;
             NewFunc = NewFunction;
+#if defined(__APPLE__)
+            auto attached = macos::AttachHook(Function, reinterpret_cast<void*>(NewFunction), reinterpret_cast<void**>(&FuncTrampoline));
+            if (!attached) {
+#else
             gRegisteredTrampolines.insert(NewFunction);
             auto status = DetourAttachEx((PVOID *)&TrampolineFunc, (PVOID)NewFunc, (PDETOUR_TRAMPOLINE *)&FuncTrampoline, NULL, NULL);
             if (status != NO_ERROR) {
+#endif
                 ERR("[%s] Detour attach failed on %p", typeid(*this).name(), Function);
                 OriginalFunc = nullptr;
                 TrampolineFunc = nullptr;
@@ -71,10 +85,16 @@ namespace bg3se {
         void Unwrap()
         {
             if (IsWrapped()) {
+#if defined(__APPLE__)
+                if (!macos::DetachHook(OriginalFunc)) {
+                    ERR("[%s] Detach failed on %p", typeid(*this).name(), OriginalFunc);
+                }
+#else
                 DWORD result = DetourDetach((PVOID *)&TrampolineFunc, (PVOID)NewFunc);
                 if (result != NO_ERROR) {
                     ERR("[%s] DetourDetach failed on %p", typeid(*this).name(), OriginalFunc);
                 }
+#endif
 
                 OriginalFunc = nullptr;
                 TrampolineFunc = nullptr;
@@ -110,6 +130,32 @@ namespace bg3se {
         using FunctionType = R (*)(TObject*, Params...);
         using BaseFunctionType = R (*)(Params...);
         
+#if defined(__APPLE__)
+        // Itanium ABI on arm64: the address, then the adjustment to "this" times two, whose lowest
+        // bit marks a virtual function. The extender hooks with plain methods of its own classes.
+        struct Method
+        {
+            uintptr_t Address;
+            ptrdiff_t Adjust;
+        };
+        static_assert(sizeof(MethodType) == sizeof(Method));
+
+        inline static FunctionType ToFunction(MethodType fun)
+        {
+            Method method;
+            memcpy(&method, &fun, sizeof(method));
+            if (method.Adjust != 0) Fail("A virtual or adjusted method cannot be used as a hook");
+            return reinterpret_cast<FunctionType>(method.Address);
+        }
+
+        inline static MethodType ToMethod(FunctionType fun)
+        {
+            Method method{ reinterpret_cast<uintptr_t>(fun), 0 };
+            MethodType result;
+            memcpy(&result, &method, sizeof(method));
+            return result;
+        }
+#else
         static_assert(sizeof(MethodType) == sizeof(FunctionType));
 
         inline static FunctionType ToFunction(MethodType fun)
@@ -121,6 +167,7 @@ namespace bg3se {
         {
             return *reinterpret_cast<MethodType*>(&fun);
         }
+#endif
     };
 
     template <class Tag, class T>

@@ -18,7 +18,11 @@ inline void SpinWait(Pred pred)
 }
 
 // The game's own classes hold these two. On the Mac the owner of a recursive lock is a 64-bit number.
+#if defined(__APPLE__)
+using LockOwner = uint64_t;
+#else
 using LockOwner = DWORD;
+#endif
 
 class SRWSpinLock
 {

@@ -1290,7 +1290,16 @@ void EntitySystemHelpersBase::MapComponentIndices(char const* componentName, Ext
 
 void EntitySystemHelpersBase::MapResourceManagerIndex(char const* componentName, ExtResourceManagerType type)
 {
+#if defined(__APPLE__)
+    // The headers spell the class the way Microsoft's compiler names it, the Mac's symbols do not.
+    std::string plain(componentName);
+    for (std::string_view word : { "struct ", "class ", "enum " })
+        for (size_t at; (at = plain.find(word)) != std::string::npos;) plain.erase(at, word.size());
+    for (size_t at; (at = plain.find("> >")) != std::string::npos;) plain.erase(at + 1, 1);
+    auto it = staticDataMappings_.find(STDString(plain));
+#else
     auto it = staticDataMappings_.find(componentName);
+#endif
     if (it != staticDataMappings_.end()) {
         staticDataIndices_[(unsigned)type] = it->second;
     } else {

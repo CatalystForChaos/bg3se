@@ -638,9 +638,20 @@ struct ComponentPool : public ProtectedGameObject<ComponentPool>
 
 // The game hands the EntityRef over by value: sixteen bytes, in two registers on the Mac and as the
 // address of a copy on Windows.
+#if defined(__APPLE__)
+struct ComponentEventEntity // EntityRef has constructors, for which the compiler would pass its address
+{
+    uint64_t Handle;
+    EntityWorld* World;
+};
+static_assert(std::is_trivially_copyable_v<ComponentEventEntity>);
+inline EntityRef GetEventEntity(ComponentEventEntity entity) { return EntityRef{ EntityHandle{ entity.Handle }, entity.World }; }
+inline ComponentEventEntity MakeEventEntity(EntityRef& entity) { return { entity.Handle.Handle, entity.World }; }
+#else
 using ComponentEventEntity = EntityRef*;
 inline EntityRef const& GetEventEntity(EntityRef const* entity) { return *entity; }
 inline EntityRef* MakeEventEntity(EntityRef& entity) { return &entity; }
+#endif
 using ComponentSignal = Signal<ComponentEventEntity, void*>;
 
 struct ComponentCallbacks : public ProtectedGameObject<ComponentCallbacks>

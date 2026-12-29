@@ -31,6 +31,7 @@ void OsirisWrappers::RegisterDIVFunctionsPreHook(void * Osiris, DivFunctions * F
     Functions->Assert = &AssertWrapper;
 }
 
+#if !defined(__APPLE__) // macOS: macos/OsirisWrappers.cpp
 void OsirisWrappers::Initialize()
 {
     Kernel32Module = LoadLibrary(L"kernel32.dll");
@@ -138,6 +139,7 @@ void OsirisWrappers::Shutdown()
     FreeModule(Kernel32Module);
     FreeModule(OsirisModule);
 }
+#endif
 
 bool OsirisWrappers::CallWrapper(uint32_t FunctionId, OsiArgumentDesc * Params)
 {
@@ -185,6 +187,7 @@ void OsirisWrappers::AssertWrapper(bool Successful, char const * Message, bool U
     gExtender->GetServer().Osiris().GetWrappers().AssertOriginal(Successful, Message, Unknown2);
 }
 
+#if !defined(__APPLE__)
 void * OsirisWrappers::FindRuleActionCallProc()
 {
 #if 0
@@ -301,6 +304,7 @@ void OsirisWrappers::FindDebugFlags(FARPROC SetOptionProc)
     DEBUG("ScriptExtender::FindDebugFlags: DebugFlags = %p", Globals.DebugFlags);
 #endif
 }
+#endif
 
 void OsirisWrappers::SaveNodeVMT(NodeType type, NodeVMT * vmt)
 {
@@ -318,6 +322,7 @@ bool OsirisWrappers::ResolveNodeVMTs()
 }
 
 
+#if !defined(__APPLE__) // the Mac library names its tables: macos/OsirisWrappers.cpp
 bool OsirisWrappers::ResolveNodeVMTsInternal()
 {
     auto Db = *Globals.Nodes;
@@ -516,5 +521,6 @@ bool OsirisWrappers::ResolveNodeVMTsInternal()
     SaveNodeVMT(NodeType::Database, databaseNodeVMT);
     return true;
 }
+#endif
 
 }

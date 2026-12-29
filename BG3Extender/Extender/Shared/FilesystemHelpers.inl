@@ -1,3 +1,6 @@
+#if defined(__APPLE__)
+#include <macos/ExtenderFolder.h>
+#endif
 #include <Extender/Shared/FilesystemHelpers.h>
 #include <filesystem>
 #include <fstream>
@@ -86,7 +89,13 @@ std::optional<STDString> GetPathForExternalIo(StringView path, UserPathRootType 
             return GetAndValidatePath(path, PathRootType::Data, allowEmpty);
             
         case UserPathRootType::UserProfileScriptExtender:
+#if defined(__APPLE__)
+            // Not in the player's folder there, which may lie in iCloud: macos/ExtenderFolder.cpp.
+            if (!IsSafeRelativePath(path, false, allowEmpty)) return {};
+            return STDString(macos::ExtenderFolder().c_str()) + "/" + STDString(path);
+#else
             return GetAndValidatePath(STDString("Script Extender/") + STDString(path), PathRootType::UserProfile, allowEmpty);
+#endif
 
         default:
             ERR("Unhandled UserPathRootType type");

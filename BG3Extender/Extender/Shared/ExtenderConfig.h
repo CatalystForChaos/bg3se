@@ -38,6 +38,9 @@ struct ExtenderConfig
     bool EnableAchievements{ true };
     bool DisableLauncher{ false };
     bool DisableStoryPatching{ false };
+#if defined(__APPLE__) // the camera slides away when the pointer rests at an edge of the screen
+    bool AllowEdgePanning{ false };
+#endif
     bool DisableStoryCompilation{ true };
     bool InsanityCheck{ false };
     bool LocalMessagePassing{ true };
