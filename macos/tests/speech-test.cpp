@@ -143,6 +143,12 @@ void WaitUntil(size_t lines, double most)
     while (Now() < end) { { std::lock_guard l(Lock); if (Heard.size() >= lines && Heard.back().until < Now()) return; } std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
 }
 
+// Until the voice has begun this many lines: a line goes out some 20 to 100 ms after it was given.
+void WaitForBegun(size_t lines)
+{
+    for (auto end = Now() + 2; Now() < end;) { { std::lock_guard l(Lock); if (Heard.size() >= lines) return; } std::this_thread::sleep_for(std::chrono::milliseconds(5)); }
+}
+
 void Lines()
 {
     using namespace std::chrono_literals;
@@ -161,7 +167,7 @@ void Lines()
           Heard.size() == 2 && !Heard[1].cut && Heard[1].at > Heard[0].until && Heard[1].at < Heard[0].until + 0.3);
       Heard.clear(); }
     say("Eine Zeile, die von einer Taste unterbrochen wird, denn sie ist lang.", false);
-    std::this_thread::sleep_for(150ms);
+    WaitForBegun(1);
     say("Diese wartet und darf nicht mehr kommen.", false);
     std::this_thread::sleep_for(150ms);
     auto pressed = Now();
@@ -171,7 +177,7 @@ void Lines()
       Check("a key press cuts at once and drops what waits", Heard.size() == 2 && Heard[0].cut && Heard[1].text == "Taste." && Heard[1].at - pressed < 0.1);
       Heard.clear(); }
     say("Noch eine Zeile, während der die Steuerungstaste gedrückt wird.", false);
-    std::this_thread::sleep_for(100ms);
+    WaitForBegun(1);
     say("Diese wartet.", false);
     speech::DropWaiting();
     std::this_thread::sleep_for(1500ms);
