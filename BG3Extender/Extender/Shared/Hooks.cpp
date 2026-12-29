@@ -7,7 +7,6 @@
 
 BEGIN_SE()
 
-decltype(Hooks::eocnet__ClientConnectMessage__Serialize)* decltype(Hooks::eocnet__ClientConnectMessage__Serialize)::gHook;
 
 void Hooks::Startup()
 {

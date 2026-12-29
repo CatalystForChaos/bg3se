@@ -260,7 +260,11 @@ static_assert(offsetof(ecs::EntityWorld,Queries)==0x198 && offsetof(ecs::EntityW
     && offsetof(ecs::EntityWorld,GroupAllocator)==0x308,"EntityWorld members where the world view takes them");
 // The part of the EoC client that the roll evaluation and the target validator take as their
 // client data (+0x1D0).
-static void* ClientData(void* client) { return (uint8_t*)client+0x1D0; }
+// The offsets below are read from the callers in each program (Mac: ecl::CharacterTask_Spell::GetTaskInfo).
+constexpr std::size_t ClientDataOffset=0x1D0, HitSpellIdOffset=0x150, LevelMapProviderOffset=0xA8;
+constexpr std::size_t IgnoreRoofOffset=0x16E, ProjectilePathOffset=0x172;
+constexpr int SamplerDestroy=0, SamplerInit=1, SamplerSample=3;
+static void* ClientData(void* client) { return (uint8_t*)client+ClientDataOffset; }
 // An entity handle the game would look at: its type part (the top ten bits) in range, and not
 // the null handle.
 static bool IsUsableHandle(uint64_t handle) {
@@ -371,7 +375,7 @@ UserReturn GetHitChance(lua_State* L,EntityHandle caster,FixedString spellId,Ent
         *reinterpret_cast<Guid*>(context+0x168)=castState->SpellCastGuid;
     }
     // context.HitDescription->SpellId, as the task info sets it (FixedString assignment).
-    *reinterpret_cast<FixedString*>(hit+0x150)=proto->SpellId;
+    *reinterpret_cast<FixedString*>(hit+HitSpellIdOffset)=proto->SpellId;
     auto modifications=helpers->GetComponent<bg3se::spell::SpellModificationContainerComponent>(caster);
     auto spellType=((SpellTypeProc*)sym.eoc__SpellPrototype__GetSpellType)((int32_t)proto->SpellTypeId);
     uint8_t mode=spellType==(uint8_t)SpellType::Teleportation?2:1;
@@ -487,9 +491,10 @@ UserReturn ValidateFrom(lua_State* L,EntityHandle caster,FixedString spellId,bg3
         void* clientData,void* statusPrototypes,void* itemWall,void* stats,void* factions,void* globalSwitches);
     using DestroyProc=void (void* result);
     // Result: code byte at +0, sub-results Array at +0x08 (size at +0x14), extra Array at +0x18 (size at +0x24).
-    alignas(16) uint8_t result[0x40]{};
+    // The Mac's result is longer; its destructor clears up to +0x90.
+    alignas(16) uint8_t result[0x200]{};
     ((ValidateProc*)sym.ecl__ValidateSpellTarget)(result,view.data(),&spell,&casterHandle,&cast,&from,&aim,classDescriptions,
-        (uint8_t*)levelMapValues+0xA8,*sym.ecl__LevelManager,ClientData(client),*sym.eoc__StatusPrototypeManager,itemWall,
+        (uint8_t*)levelMapValues+LevelMapProviderOffset,*sym.ecl__LevelManager,ClientData(client),*sym.eoc__StatusPrototypeManager,itemWall,
         *sym.gRPGStats,factions,*sym.ls__GlobalSwitches);
     auto code=result[0];
     auto subResults=*reinterpret_cast<int32_t const*>(result+0x14);
@@ -680,7 +685,7 @@ UserReturn ProjectilePathFrom(lua_State* L,EntityHandle caster,FixedString spell
             radius,size,&hint)) break;
     }
     if(!projectileTemplate) return fail("no projectile template for the spell");
-    if(projectileTemplate[0x172]==2) return fail("projectile template has no collision path");
+    if(projectileTemplate[ProjectilePathOffset]==2) return fail("projectile template has no collision path");
 
     using AdjustProc=glm::vec3* (glm::vec3* out,void* grid,glm::vec3 const* launch,glm::vec3 const* aim,float tolerance,float* radius);
     glm::vec3 adjustedAim; float tolerance=0.5f;
@@ -697,7 +702,7 @@ UserReturn ProjectilePathFrom(lua_State* L,EntityHandle caster,FixedString spell
         && offsetof(SegmentQuery,Radius)==0x54 && offsetof(SegmentQuery,Jump)==0x58 && sizeof(SegmentQuery)==0x60,"segment query layout");
     using ResolveProc=void* (void* source);
     using SingletonProc=void* (void* view);
-    uint8_t flags=(uint8_t)(((((uint8_t)jump&1)<<1)|(projectileTemplate[0x16e]&1))<<1);
+    uint8_t flags=(uint8_t)(((((uint8_t)jump&1)<<1)|(projectileTemplate[IgnoreRoofOffset]&1))<<1);
     float const unset=3.4028235e38f;
     SegmentQuery query{sweepGrid,((ResolveProc*)sym.eoc__GuidResources__GetFactionContainer)(preview->ProjectileQuerySource),
         ((SingletonProc*)sym.eoc__ProjectileQuery__GetSingleton)(view.data()),preview->ProjectileQueryContext,
@@ -705,7 +710,7 @@ UserReturn ProjectilePathFrom(lua_State* L,EntityHandle caster,FixedString spell
 
     // The step callback's captures, in the step's order.
     uint8_t jumpFlag=jump?1:0, hit=0, noCollision=0, roof=0, passed=0;
-    uint16_t passThroughByte=projectileTemplate[0x16e];
+    uint16_t passThroughByte=projectileTemplate[IgnoreRoofOffset];
     uint64_t hitEntity=none, passedEntity=none;
     float hitTime=0.0f;
     entry.EndPosition=launch;
@@ -732,9 +737,9 @@ UserReturn ProjectilePathFrom(lua_State* L,EntityHandle caster,FixedString spell
     using DestroyProc=void* (Trajectory* self,uint32_t flags);
     using InitProc=void* (Trajectory* self,void* description,uint64_t sampleCount);
     using SampleProc=void (Trajectory* self,glm::vec3 const* from,glm::vec3 const* to,void* physics,GameFunction* step,float maxTime);
-    ((InitProc*)slots[1])(&trajectory,description,10);
-    ((SampleProc*)slots[3])(&trajectory,&launch,&aim,physics,&step,1.0f);
-    ((DestroyProc*)slots[0])(&trajectory,0);
+    ((InitProc*)slots[SamplerInit])(&trajectory,description,10);
+    ((SampleProc*)slots[SamplerSample])(&trajectory,&launch,&aim,physics,&step,1.0f);
+    ((DestroyProc*)slots[SamplerDestroy])(&trajectory,0);
     ((MoveOrFreeProc*)step.MoveOrFree)(step.Table,step.Table,nullptr);
     // The description's cleanup, as the game's own checks release it (FUN_141f5cd00).
     if(description[0x4C]==2) {

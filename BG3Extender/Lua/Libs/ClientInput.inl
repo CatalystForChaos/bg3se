@@ -262,6 +262,7 @@ UserReturn FireInputEvent(lua_State* L, FixedString name, bool pressed, std::opt
 // cannot turn the motion into some other action.
 constexpr std::string_view UIMouseMotionEvent = "UIMouseMove";
 
+
 // Rests the game's pointer at x, y (window pixels) and tells the game it moved, by its own mouse
 // motion event, so the interface finds what is under it as after a real move. The OS pointer is
 // not moved, and no SDL event is made. A keyboard player's pointer rests where it was last left,
@@ -359,11 +360,11 @@ using InputBindingClearProc = bool (bg3se::input::InputScheme* self, int8_t play
 // input * 0x18, entries of 0x10; the player's list map +0x48 + player * 0x10); the Controls menu
 // keeps the key it waits for in CurrentRemap (+0x3A8 of the manager, -1 when it waits for none).
 static_assert(offsetof(bg3se::input::InputManager, InputScheme) == 0xF8);
+static_assert(offsetof(bg3se::input::InputManager, CurrentRemap) == 0x3A0);
 static_assert(offsetof(bg3se::input::InputScheme, RawToBinding) == 0x40);
 static_assert(offsetof(bg3se::input::InputScheme, InputBindings) == 0x48);
 static_assert(sizeof(bg3se::input::RawBindingDataMapping) == 0x18);
 static_assert(sizeof(bg3se::input::InputBindingDesc) == 0x10 && offsetof(bg3se::input::InputBindingDesc, Binding) == 4);
-static_assert(offsetof(bg3se::input::InputManager, CurrentRemap) == 0x3A0);
 static_assert(offsetof(bg3se::input::PendingInputRemap, Binding) == 8);
 
 // Slots an event's list may reach through AddBinding. The game's own lists have up to three
@@ -849,7 +850,8 @@ bool OnSaveBindings(bg3se::input::InputScheme__SaveBindingsProc* next, bg3se::in
     auto manager = *GetStaticSymbols().ls__gInputManager;
     auto set = (InputBindingSetProc*)GetStaticSymbols().ls__InputScheme__SetBinding;
     auto clear = (InputBindingClearProc*)GetStaticSymbols().ls__InputScheme__ClearBinding;
-    if (live.empty() || !manager || &manager->InputScheme != self || !set || !clear
+    auto ours = manager && &manager->InputScheme == self;
+    if (live.empty() || !ours || !set || !clear
         || playerIndex < 0 || playerIndex >= (int)bg3se::input::NumPlayers) {
         return next(self, path, playerIndex);
     }

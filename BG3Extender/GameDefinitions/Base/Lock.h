@@ -17,6 +17,9 @@ inline void SpinWait(Pred pred)
     }
 }
 
+// The game's own classes hold these two. On the Mac the owner of a recursive lock is a 64-bit number.
+using LockOwner = DWORD;
+
 class SRWSpinLock
 {
 public:
@@ -32,10 +35,10 @@ public:
     void WriteUnlock();
 
 private:
-    static constexpr DWORD NullThreadId = 0xffffffffu;
+    static constexpr LockOwner NullThreadId = ~LockOwner(0);
 
     std::atomic<uint32_t> FastLock;
-    DWORD OwningThreadId{ NullThreadId };
+    LockOwner OwningThreadId{ NullThreadId };
     std::atomic<uint32_t> WriteEnterCount{ 0 };
 
     void WriteWait();
@@ -87,10 +90,10 @@ public:
     void WriteUnlock();
 
 private:
-    static constexpr DWORD NullThreadId = 0xffffffffu;
+    static constexpr LockOwner NullThreadId = ~LockOwner(0);
 
     SRWLOCK Lock;
-    DWORD OwningThreadId{ NullThreadId };
+    LockOwner OwningThreadId{ NullThreadId };
     std::atomic<uint32_t> WriteEnterCount{ 0 };
 };
 

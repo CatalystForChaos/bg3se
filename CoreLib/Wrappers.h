@@ -182,6 +182,12 @@ namespace bg3se {
             gHook = this;
         }
 
+        template <class F> requires std::is_function_v<F>
+        void Wrap(F* function)
+        {
+            Wrap(reinterpret_cast<void*>(function));
+        }
+
         void Unwrap()
         {
             this->wrapped_.Unwrap();
@@ -200,10 +206,10 @@ namespace bg3se {
                 return;
             }
 
-            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(&NoContextHook));
-            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(wrapper));
+            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(reinterpret_cast<void const*>(&NoContextHook)));
+            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(reinterpret_cast<void const*>(wrapper)));
             hook_ = &NoContextHook;
-            func_ = wrapper;
+            func_ = reinterpret_cast<void*>(wrapper);
             func2_ = nullptr;
             context_ = nullptr;
         }
@@ -216,7 +222,7 @@ namespace bg3se {
                 return;
             }
 
-            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(wrapper));
+            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(reinterpret_cast<void const*>(wrapper)));
             hook_ = reinterpret_cast<HookFuncType*>(wrapper);
             func_ = nullptr;
             func2_ = nullptr;
@@ -232,7 +238,7 @@ namespace bg3se {
             }
 
             auto fun = MethodPtrHelpers<TContext, R (BaseFuncType*, Params...)>::ToFunction(wrapper);
-            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(fun));
+            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(reinterpret_cast<void const*>(fun)));
             hook_ = reinterpret_cast<HookFuncType*>(fun);
             func_ = nullptr;
             func2_ = nullptr;
@@ -247,9 +253,9 @@ namespace bg3se {
                 return;
             }
 
-            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(&StaticPreHook));
+            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(reinterpret_cast<void const*>(&StaticPreHook)));
             hook_ = &StaticPreHook;
-            func_ = MethodPtrHelpers<TContext, void (Params...)>::ToFunction(wrapper);
+            func_ = reinterpret_cast<void*>(MethodPtrHelpers<TContext, void (Params...)>::ToFunction(wrapper));
             func2_ = nullptr;
             context_ = context;
         }
@@ -262,12 +268,12 @@ namespace bg3se {
                 return;
             }
 
-            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(&StaticPostHook));
+            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(reinterpret_cast<void const*>(&StaticPostHook)));
             hook_ = &StaticPostHook;
             if constexpr (std::is_same_v<R, void>) {
-                func_ = MethodPtrHelpers<TContext, void(Params...)>::ToFunction(wrapper);
+                func_ = reinterpret_cast<void*>(MethodPtrHelpers<TContext, void(Params...)>::ToFunction(wrapper));
             } else {
-                func_ = MethodPtrHelpers<TContext, void(Params..., R)>::ToFunction(wrapper);
+                func_ = reinterpret_cast<void*>(MethodPtrHelpers<TContext, void(Params..., R)>::ToFunction(wrapper));
             }
             func2_ = nullptr;
             context_ = context;
@@ -281,13 +287,13 @@ namespace bg3se {
                 return;
             }
 
-            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(&StaticPrePostHook));
+            gRegisteredTrampolines.insert(ResolveRealFunctionAddress(reinterpret_cast<void const*>(&StaticPrePostHook)));
             hook_ = &StaticPrePostHook;
-            func_ = MethodPtrHelpers<TContext, void(Params...)>::ToFunction(preHook);
+            func_ = reinterpret_cast<void*>(MethodPtrHelpers<TContext, void(Params...)>::ToFunction(preHook));
             if constexpr (std::is_same_v<R, void>) {
-                func2_ = MethodPtrHelpers<TContext, void(Params...)>::ToFunction(postHook);
+                func2_ = reinterpret_cast<void*>(MethodPtrHelpers<TContext, void(Params...)>::ToFunction(postHook));
             } else {
-                func2_ = MethodPtrHelpers<TContext, void(Params..., R)>::ToFunction(postHook);
+                func2_ = reinterpret_cast<void*>(MethodPtrHelpers<TContext, void(Params..., R)>::ToFunction(postHook));
             }
             context_ = context;
         }
@@ -333,20 +339,20 @@ namespace bg3se {
 
         static R NoContextHook(void* ctx, BaseFuncType* fun, Params... args)
         {
-            auto hook = static_cast<NoContextHookFuncType*>(gHook->func_);
+            auto hook = reinterpret_cast<NoContextHookFuncType*>(gHook->func_);
             return hook(fun, std::forward<Params>(args)...);
         }
 
         static R StaticPreHook(void* ctx, BaseFuncType* fun, Params... args)
         {
-            auto hook = static_cast<PreHookFuncType*>(gHook->func_);
+            auto hook = reinterpret_cast<PreHookFuncType*>(gHook->func_);
             hook(ctx, std::forward<Params>(args)...);
             return gHook->CallOriginal(std::forward<Params>(args)...);
         }
 
         static R StaticPostHook(void* ctx, BaseFuncType* fun, Params... args)
         {
-            auto hook = static_cast<PostHookFuncType*>(gHook->func_);
+            auto hook = reinterpret_cast<PostHookFuncType*>(gHook->func_);
             if constexpr (std::is_same_v<R, void>) {
                 gHook->CallOriginal(std::forward<Params>(args)...);
                 hook(ctx, std::forward<Params>(args)...);
@@ -359,10 +365,10 @@ namespace bg3se {
 
         static R StaticPrePostHook(void* ctx, BaseFuncType* fun, Params... args)
         {
-            auto preHook = static_cast<PreHookFuncType*>(gHook->func_);
+            auto preHook = reinterpret_cast<PreHookFuncType*>(gHook->func_);
             preHook(ctx, std::forward<Params>(args)...);
 
-            auto postHook = static_cast<PostHookFuncType*>(gHook->func2_);
+            auto postHook = reinterpret_cast<PostHookFuncType*>(gHook->func2_);
             if constexpr (std::is_same_v<R, void>) {
                 gHook->CallOriginal(std::forward<Params>(args)...);
                 postHook(ctx, std::forward<Params>(args)...);
@@ -373,6 +379,6 @@ namespace bg3se {
             }
         }
 
-        static WrappableFunction<Tag, R(Params...)> * gHook;
+        inline static WrappableFunction<Tag, R(Params...)> * gHook{ nullptr };
     };
 }

@@ -6,6 +6,13 @@
 #include <iostream>
 #include <chrono>
 
+// The game keeps data of different threads on lines of their own: 64 bytes on Windows, 128 on Apple silicon.
+#define SE_CACHE_LINE 64
+
+// A listener class of the game has a second table of functions on Windows, for its base class; the
+// Mac's compiler lets both share the first one.
+#define SE_LISTENER_BASE(name) void* name;
+
 #define BEGIN_SE() namespace bg3se {
 #define END_SE() }
 
@@ -99,6 +106,7 @@ inline constexpr uint64_t Hash(int64_t v)
 {
     return (uint64_t)v;
 }
+
 
 inline constexpr uint64_t Hash(float v)
 {

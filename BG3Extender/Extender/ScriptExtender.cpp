@@ -37,7 +37,6 @@ namespace bg3se
 void InitCrashReporting();
 void ShutdownCrashReporting();
 
-decltype(ScriptExtender::CoreLibInit)* decltype(ScriptExtender::CoreLibInit)::gHook;
 
 std::unique_ptr<ScriptExtender> gExtender;
 

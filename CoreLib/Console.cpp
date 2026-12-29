@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include <CoreLib/Console.h>
+#include <filesystem>
 #include <iostream>
 
 BEGIN_SE()
@@ -162,7 +163,7 @@ void Console::OpenLogFile(std::wstring const& path)
     }
 
     logFile_.rdbuf()->pubsetbuf(0, 0);
-    logFile_.open(path.c_str(), std::ios::binary | std::ios::out | std::ios::app);
+    logFile_.open(std::filesystem::path(path), std::ios::binary | std::ios::out | std::ios::app);
     if (!logFile_.good()) {
         ERR("Failed to open log file '%s'", ToStdUTF8(path).c_str());
     } else {

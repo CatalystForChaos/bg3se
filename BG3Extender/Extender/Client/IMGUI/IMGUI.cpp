@@ -2120,7 +2120,7 @@ bool IMGUIManager::LoadFont(FontData& request)
     auto& io = ImGui::GetIO();
     ImFontConfig cfg;
     cfg.SizePixels = request.SizePixels;
-    strncpy_s(cfg.Name, request.Key.GetString(), request.Key.GetLength()+1);
+    snprintf(cfg.Name, std::size(cfg.Name), "%s", request.Key.GetString());
 
     request.Font = io.Fonts->AddFontFromMemoryTTF(fontData, (int)blob->size(), 0.0f, &cfg);
     if (!request.Font) {
@@ -2443,6 +2443,7 @@ std::optional<TextureLoadResult> IMGUITextureLoader::IncTextureRef(FixedString c
         return {};
     }
 
+    if (!GetStaticSymbols().ls__AppliedMaterial__LoadTexture) return {};
     auto descriptor = (*GetStaticSymbols().ls__AppliedMaterial__LoadTexture)(nullptr, textureGuid);
     if (!descriptor) {
         return {};

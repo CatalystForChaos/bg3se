@@ -464,7 +464,7 @@ bool ImmediateWorldCache::RemoveComponent(EntityHandle entity, ComponentTypeInde
             .Handle = entity,
             .World = EntityWorld
         };
-        onDestroy.Invoke(&e, component);
+        onDestroy.Invoke(MakeEventEntity(e), component);
 
         // Default change means deletion
         change = changes->Components.add(entity, ComponentChange{});
@@ -507,7 +507,7 @@ void ImmediateWorldCache::FinalizeAddComponent(EntityHandle entity, ComponentTyp
         .Handle = entity,
         .World = EntityWorld
     };
-    onConstruct.Invoke(&e, component);
+    onConstruct.Invoke(MakeEventEntity(e), component);
 }
 
 ECSComponentDataMap::ECSComponentDataMap()

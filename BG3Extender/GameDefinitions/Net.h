@@ -304,7 +304,7 @@ struct GamePeerInfo
 struct GameServer : public Host
 {
     void* VMT3;
-    void* VMT_EventListenerBase;
+    SE_LISTENER_BASE(VMT_EventListenerBase)
     void* VMT4;
     ecs::EntityReplicationAuthority Replication;
     void* LobbyManager;

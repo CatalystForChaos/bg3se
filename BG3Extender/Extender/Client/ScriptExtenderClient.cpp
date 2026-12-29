@@ -12,9 +12,6 @@
 #include <Extender/Version.h>
 #include <shlwapi.h>
 
-#define STATIC_HOOK(name) decltype(bg3se::ecl::ScriptExtender::name) * decltype(bg3se::ecl::ScriptExtender::name)::gHook;
-STATIC_HOOK(gameStateWorkerStart_)
-STATIC_HOOK(gameStateMachineUpdate_)
 
 #include <Extender/Shared/ThreadedExtenderState.inl>
 
@@ -306,6 +303,7 @@ void ScriptExtender::GameStateWorkerWrapper(void (*wrapped)(void*), void* self)
 #if USE_OPTICK
 std::unique_ptr< ::Optick::Event> frameEvent;
 #endif
+
 
 void ScriptExtender::OnPreUpdate(void* self, GameTime* time)
 {

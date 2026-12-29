@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 #include <cassert>
+#include <list>
 #include <glm/vec3.hpp>
 #include <GameDefinitions/Base/Base.h>
 

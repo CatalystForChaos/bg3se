@@ -136,10 +136,17 @@ void RequireUpdate(lua_State* L)
     }
 }
 
+// Whether calls into the interface library are possible at all. The Mac game exports the library's
+// functions; before the interface has its canvas a call into it brings the game down.
+bool HasInterface()
+{
+    return GetStaticSymbols().Noesis__Reflection__Data && GetStaticSymbols().Noesis__SymbolManager__Data;
+}
+
 void RequireUI(lua_State* L)
 {
     RequireUpdate(L);
-    if (!GetStaticSymbols().Noesis__Reflection__Data || !GetStaticSymbols().Noesis__SymbolManager__Data)
+    if (!HasInterface())
         luaL_error(L, "Noesis reflection mappings are unavailable");
     Noesis::gStaticSymbols.Initialize();
 }
@@ -148,8 +155,7 @@ Noesis::FrameworkElement* GetRoot(lua_State* L)
 {
     RequireUpdate(L);
     auto resources = GetStaticSymbols().ls__gGlobalResourceManager;
-    if (!resources || !*resources || !(*resources)->UI
-        || !GetStaticSymbols().Noesis__Reflection__Data || !GetStaticSymbols().Noesis__SymbolManager__Data)
+    if (!resources || !*resources || !(*resources)->UI || !HasInterface())
         return nullptr;
     Noesis::gStaticSymbols.Initialize();
     return (*resources)->UI->NoesisUIManager.MainCanvas;

@@ -12,25 +12,7 @@
 namespace bg3se
 {
 
-#define STATIC_HOOK(name) decltype(OsirisWrappers::name) * decltype(OsirisWrappers::name)::gHook;
 
-STATIC_HOOK(RegisterDivFunctions)
-STATIC_HOOK(InitGame)
-STATIC_HOOK(DeleteAllData)
-STATIC_HOOK(GetFunctionMappings)
-STATIC_HOOK(OpenLogFile)
-STATIC_HOOK(CloseLogFile)
-STATIC_HOOK(Compile)
-STATIC_HOOK(Load)
-STATIC_HOOK(Merge)
-STATIC_HOOK(Event)
-STATIC_HOOK(RuleActionCall)
-STATIC_HOOK(Call)
-STATIC_HOOK(Query)
-STATIC_HOOK(Error)
-STATIC_HOOK(Assert)
-STATIC_HOOK(CreateFileW)
-STATIC_HOOK(CloseHandle)
 
 
 OsirisWrappers::OsirisWrappers()
@@ -361,10 +343,10 @@ bool OsirisWrappers::ResolveNodeVMTsInternal()
     std::vector<NodeVMT *> srvA, srvB;
     for (auto vmt : VMTs) {
         if (srv == nullptr) {
-            srv = vmt->SetLineNumber;
+            srv = (void*)vmt->SetLineNumber;
         }
 
-        if (srv == vmt->SetLineNumber) {
+        if (srv == (void*)vmt->SetLineNumber) {
             srvA.push_back(vmt);
         } else {
             srvB.push_back(vmt);
@@ -448,11 +430,11 @@ bool OsirisWrappers::ResolveNodeVMTsInternal()
     std::map<void *, std::vector<NodeVMT *>> snnMaps;
     std::vector<NodeVMT *> * queryVMTs{ nullptr };
     for (auto vmt : VMTs) {
-        if (snnMaps.find(vmt->SetNextNode) == snnMaps.end()) {
+        if (snnMaps.find((void*)vmt->SetNextNode) == snnMaps.end()) {
             std::vector<NodeVMT *> nvmts{ vmt };
-            snnMaps.insert(std::make_pair(vmt->SetNextNode, nvmts));
+            snnMaps.insert(std::make_pair((void*)vmt->SetNextNode, nvmts));
         } else {
-            snnMaps[vmt->SetNextNode].push_back(vmt);
+            snnMaps[(void*)vmt->SetNextNode].push_back(vmt);
         }
     }
 

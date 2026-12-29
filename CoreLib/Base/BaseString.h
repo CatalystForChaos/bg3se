@@ -356,6 +356,7 @@ namespace bg3se
             CRITICAL_SECTION CriticalSection;
             uint64_t field_11E8[3];
         };
+        static_assert(sizeof(SubTable) == 0x1200);
 
         struct MainTable
         {
