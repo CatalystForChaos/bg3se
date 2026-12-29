@@ -29,8 +29,6 @@ namespace {
 using KeyMethod = void (*)(id, SEL, NSEvent*);
 KeyMethod OriginalKeyDown, OriginalKeyUp, OriginalFlagsChanged;
 __weak NSView* GameView = nil;
-void ReadKeyLabels(); // below
-char32_t TypedLetter(int scancode);
 
 // Sides of the modifier keys, as the keyboard driver reports them (IOLLEvent.h, NX_DEVICE...KEYMASK).
 struct Side { uint16_t Key; NSUInteger Device; Uint16 Sdl; };
@@ -68,7 +66,7 @@ bool Take(SDL_Scancode code, bool pressed, bool repeat, Uint16 modifiers, NSTime
 
     auto otherModifier = (modifiers & (KMOD_ALT | KMOD_GUI)) != 0;
     // The letter counts only for a fresh press while a screen of ours searches by typing.
-    auto typed = pressed && !repeat && !otherModifier && !(modifiers & KMOD_CTRL) && graph::GetInput().WantsText() ? TypedLetter(code) : 0;
+    auto typed = pressed && !repeat && !otherModifier && !(modifiers & KMOD_CTRL) && graph::GetInput().WantsText() ? macos::TypedLetter(code) : 0;
     if (graph::GetInput().Process(code, pressed, repeat, (modifiers & KMOD_SHIFT) != 0, (modifiers & KMOD_CTRL) != 0, otherModifier, typed)) {
         // Observe the edge even when a UI graph owns it: a held menu key
         // must never become a fresh world command after the menu closes.
@@ -185,9 +183,9 @@ void Install()
     OriginalKeyUp = Replace(type, @selector(keyUp:), KeyUp);
     OriginalFlagsChanged = Replace(type, @selector(flagsChanged:), FlagsChanged);
     if (!OriginalKeyDown || !OriginalKeyUp || !OriginalFlagsChanged) ERR("LSMTLView does not take keys the way it is expected to");
-    dispatch_async(dispatch_get_main_queue(), ^{ ReadKeyLabels(); });
+    dispatch_async(dispatch_get_main_queue(), ^{ macos::ReadKeyLabels(); });
     [NSDistributedNotificationCenter.defaultCenter addObserverForName:(__bridge NSString*)kTISNotifySelectedKeyboardInputSourceChanged
-        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) { ReadKeyLabels(); }];
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) { macos::ReadKeyLabels(); }];
     auto center = NSNotificationCenter.defaultCenter;
     // The name is GCControllerDidDisconnectNotification of Apple's GameController framework, which the game loads.
     [center addObserverForName:@"GCControllerDidDisconnectNotification" object:nil queue:nil usingBlock:^(NSNotification*) { macos::PadDisconnected(); }];
@@ -229,53 +227,6 @@ void Inject(SDL_KeyboardEvent key)
     else OriginalKeyUp(view, @selector(keyUp:), event);
 }
 
-}
-
-namespace {
-
-std::mutex LabelLock;
-std::string Labels[128]; // by SDL scancode
-char32_t Letters[128]; // what the key types, a small letter; 0 for a digit, a sign and a dead key
-
-// What the player's keyboard prints on its keys. The mod knows a key by its place, and named it as an American keyboard does:
-// on a German one Y and Z were the wrong way round. The system wants to be asked on the main thread.
-void ReadKeyLabels()
-{
-    auto source = TISCopyCurrentKeyboardLayoutInputSource();
-    auto data = source ? (CFDataRef)TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) : nullptr;
-    std::lock_guard lock(LabelLock);
-    for (int code = SDL_SCANCODE_A; data && code <= SDL_SCANCODE_NONUSBACKSLASH; ++code) {
-        Labels[code].clear();
-        Letters[code] = 0;
-        if (code >= SDL_SCANCODE_RETURN && code <= SDL_SCANCODE_SPACE || code >= SDL_SCANCODE_CAPSLOCK && code < SDL_SCANCODE_NONUSBACKSLASH) continue;
-        auto key = macos::ScancodeToKey((SDL_Scancode)code);
-        if (key == 0xffff) continue;
-        UInt32 dead = 0;
-        UniChar text[8];
-        UniCharCount length = 0;
-        if (UCKeyTranslate((UCKeyboardLayout const*)CFDataGetBytePtr(data), key, kUCKeyActionDisplay, 0, LMGetKbdType(),
-            kUCKeyTranslateNoDeadKeysMask, &dead, 8, &length, text) != noErr || length == 0 || text[0] <= ' ') continue;
-        auto sign = [NSString stringWithCharacters:text length:length];
-        auto last = [sign.lowercaseString characterAtIndex:sign.lowercaseString.length - 1];
-        if ([NSCharacterSet.letterCharacterSet characterIsMember:last]) Letters[code] = last;
-        if (![sign isEqualToString:@"ß"]) sign = sign.uppercaseString; // would be "SS"
-        Labels[code] = sign.UTF8String;
-    }
-    if (source) CFRelease(source);
-}
-
-char32_t TypedLetter(int scancode)
-{
-    std::lock_guard lock(LabelLock);
-    return scancode > 0 && scancode < (int)std::size(Letters) ? Letters[scancode] : 0;
-}
-
-}
-
-std::string bg3se::macos::KeyLabel(int scancode)
-{
-    std::lock_guard lock(LabelLock);
-    return scancode > 0 && scancode < (int)std::size(Labels) ? Labels[scancode] : std::string();
 }
 
 void bg3se::macos::MovePointer(float x, float y, float width, float height)

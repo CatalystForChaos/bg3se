@@ -44,7 +44,7 @@ The game gets the library with `DYLD_INSERT_LIBRARIES`; nothing in the game's fo
 - `compat/` and `Platform.cpp`: the Windows types and functions the shared code uses. `compat/lua-locale.h` keeps Lua at the
   rules of the "C" locale.
 - `DataLibraries.cpp`, `OsirisWrappers.cpp`: the Mac's side of the files of the same names in `GameHooks/`.
-- `Input.mm`, `Modifiers.h`, `Keys.h`, `InputBindings.inl`: keys at the game's own window, before the game sees them.
+- `Input.mm`, `Modifiers.h`, `Keys.h`, `KeyLabels.mm`, `InputBindings.inl`: keys at the game's own window, before the game sees them.
 - `Pad.cpp`: controllers and the mouse.
 - `Speech.cpp`, `SpeechPacing.h`, `VoiceOver.cpp`: Prism, and the queue that VoiceOver does not have.
 - `TargetChecks.inl`, `FlightPath.inl`: hit chance, target, sight and flight path checks in the form Windows calls them.
